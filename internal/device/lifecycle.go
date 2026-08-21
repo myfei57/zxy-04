@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"devicedeploy/internal/fleet"
+	"devicedeploy/internal/rollout"
 	"devicedeploy/internal/store"
 )
 
@@ -78,5 +79,8 @@ func Reactivate(state *store.State, deviceID string) error {
 		return ErrNotSuspended
 	}
 	device.Status = store.DeviceActive
-	return state.PutDevice(device)
+	if err := state.PutDevice(device); err != nil {
+		return fmt.Errorf("reactivate device: %w", err)
+	}
+	return rollout.Reevaluate(state, device)
 }
