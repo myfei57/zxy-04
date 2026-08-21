@@ -6,8 +6,8 @@ import "devicedeploy/internal/store"
 func RetrySweep(state *store.State) int {
 	count := 0
 	for _, task := range state.FailedTasks() {
-		_, ok := state.Device(task.DeviceID)
-		if !ok {
+		device, ok := state.Device(task.DeviceID)
+		if !ok || device.Status != store.DeviceActive {
 			continue
 		}
 		task.Status = store.TaskPending
