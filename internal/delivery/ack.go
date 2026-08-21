@@ -22,10 +22,11 @@ func Ack(state *store.State, deviceID, batchID string) error {
 	if !ok {
 		return errors.New("unknown device")
 	}
-	device.ConfirmedVersion = task.Version
-	if err := state.PutDevice(device); err != nil {
-		return err
-	}
+	// Persist the receipt first: it is the durable proof of acknowledgement.
+	// Only once it has landed does the device state advance to confirmed, so a
+	// failed receipt write never leaves a confirmed device without a receipt —
+	// the retry/sync path keys off ConfirmedVersion, so it re-enqueues instead
+	// of skipping a device whose acknowledgement never became durable.
 	receipt := &store.Receipt{
 		DeviceID: deviceID,
 		BatchID:  batchID,
@@ -34,6 +35,10 @@ func Ack(state *store.State, deviceID, batchID string) error {
 	}
 	if err := state.PutReceipt(receipt); err != nil {
 		return fmt.Errorf("persist receipt: %w", err)
+	}
+	device.ConfirmedVersion = task.Version
+	if err := state.PutDevice(device); err != nil {
+		return err
 	}
 	task.Status = store.TaskAcked
 	task.AckedAt = receipt.AckedAt
