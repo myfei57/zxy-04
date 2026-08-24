@@ -30,7 +30,15 @@ func ForceEnqueue(state *store.State, batchID, deviceID string, version int64) {
 }
 
 // Assign hands out the next pending task of a running batch to its device.
+// The batch status is read fresh from the store on every call rather than
+// assumed from when the batch started, so an operator pause takes effect
+// immediately: a paused (or otherwise non-running) batch is never assigned new
+// tasks.
 func Assign(state *store.State, batchID string) (*store.DeliveryTask, bool) {
+	batch, ok := state.Batch(batchID)
+	if !ok || batch.Status != store.BatchRunning {
+		return nil, false
+	}
 	for _, task := range state.TasksForBatch(batchID) {
 		if task.Status != store.TaskPending {
 			continue
